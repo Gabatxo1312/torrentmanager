@@ -63,9 +63,6 @@ impl AppState {
             .await
             .context(TursoSnafu)?;
 
-        // Create tables based on registered models
-        database.push_schema().await.context(MigrationSnafu)?;
-
         let logger = Logger::new(config.log_path.clone())
             .await
             .context(LoggerSnafu)?;
