@@ -1,5 +1,4 @@
 use camino::Utf8PathBuf;
-use sea_orm::*;
 use serde::{Deserialize, Serialize};
 
 use std::ops::Deref;
@@ -9,8 +8,7 @@ use std::str::FromStr;
 use super::*;
 
 /// [NormalizedPath] with extra constraint that it's relative.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, Hash, DeriveValueType)]
-#[sea_orm(value_type = "String")]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, Hash)]
 #[serde(into = "String", try_from = "String")]
 pub struct NormalizedPathRelative {
     path: Utf8PathBuf,

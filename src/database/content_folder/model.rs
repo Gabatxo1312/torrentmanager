@@ -1,7 +1,6 @@
 use camino::{Utf8Path, Utf8PathBuf};
-use sea_orm::entity::prelude::*;
 
-use crate::database::torrent;
+use crate::database::torrent::Torrent;
 use crate::extractors::normalized_path::NormalizedPathComponent;
 
 /// A content folder to store associated files.
@@ -9,24 +8,22 @@ use crate::extractors::normalized_path::NormalizedPathComponent;
 /// Each content folder has a name and an associated path on disk, a Category
 /// and it can have an Parent Content Folder (None if it's the first folder
 /// in category)
-#[sea_orm::model]
-#[derive(DeriveEntityModel, Clone, Debug, PartialEq, Eq)]
-#[sea_orm(table_name = "content_folder")]
-pub struct Model {
-    #[sea_orm(primary_key)]
-    pub id: i32,
-    pub name: NormalizedPathComponent,
-    pub parent_id: Option<i32>,
-    #[sea_orm(self_ref, relation_enum = "Parent", from = "parent_id", to = "id")]
-    pub parent: HasOne<Entity>,
-    #[sea_orm(has_many)]
-    pub torrents: HasMany<torrent::Entity>,
+#[derive(Debug, Clone, toasty::Model)]
+pub struct ContentFolder {
+    #[key]
+    #[auto]
+    pub id: u64,
+    #[index]
+    pub parent_id: Option<u64>,
+    #[column(type = json)]
+    pub name: toasty::Json<NormalizedPathComponent>,
+    #[belongs_to(key = parent_id, references = id)]
+    parent: toasty::Deferred<Option<Self>>,
+    #[has_many]
+    pub torrents: toasty::Deferred<Vec<Torrent>>,
 }
 
-#[async_trait::async_trait]
-impl ActiveModelBehavior for ActiveModel {}
-
-impl Model {
+impl ContentFolder {
     #[allow(dead_code)]
     pub fn siblings_from_list<'a>(&self, list: &'a [Self]) -> Vec<&'a Self> {
         list.iter()

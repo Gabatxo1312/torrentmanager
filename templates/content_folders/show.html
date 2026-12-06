@@ -73,7 +73,7 @@
               </div>
               <ul class="list-group">
               {% for torrent in torrents %}
-              {% if let Some(torrent_file) = torrent.torrent_file %}
+              {% if let Some(torrent_file) = torrent.parsed_torrent_file() %}
               <li>
                 <a class="btn btn-success text-white" href="?moving_id={{ torrent.id }}">
                   <i class="fa fa-arrows-alt me-2"></i>

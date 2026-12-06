@@ -1,5 +1,4 @@
 use camino::{Utf8Component as Component, Utf8PathBuf};
-use sea_orm::*;
 use serde::{Deserialize, Serialize};
 
 use std::ops::Deref;
@@ -22,8 +21,7 @@ pub use relative::*;
 /// - disallows parent dir traversal (`..`)
 /// - has no trailing slash
 /// - may contain current dir `./` but these will be discarded
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, Hash, DeriveValueType)]
-#[sea_orm(value_type = "String")]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, Hash)]
 #[serde(into = "String", try_from = "String")]
 pub struct NormalizedPath {
     path: Utf8PathBuf,

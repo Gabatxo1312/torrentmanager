@@ -7,7 +7,6 @@ use snafu::prelude::*;
 
 use crate::database::content_folder::ContentFolderError;
 use crate::database::torrent::TorrentError;
-use crate::migration::DbErr as MigrationError;
 use crate::state::free_space::FreeSpaceError;
 use crate::state::logger::LoggerError;
 
@@ -20,8 +19,8 @@ pub enum AppStateError {
     API { source: hightorrent_api::ApiError },
     #[snafu(display("Failed to get free space information"))]
     FreeSpace { source: FreeSpaceError },
-    #[snafu(display("SQLite error"))]
-    Sqlite { source: sea_orm::error::DbErr },
+    #[snafu(display("Turso error"))]
+    Turso { source: toasty::Error },
     #[snafu(display("Logger error"))]
     Logger { source: LoggerError },
     #[snafu(display("An other error occurred"))]
@@ -29,7 +28,7 @@ pub enum AppStateError {
         source: Box<dyn snafu::Error + Send + Sync + 'static>,
     },
     #[snafu(display("Error during migration"))]
-    Migration { source: MigrationError },
+    Migration { source: toasty::Error },
     #[snafu(display("Content folder error"))]
     ContentFolder { source: ContentFolderError },
     #[snafu(display("Torrent error"))]

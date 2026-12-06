@@ -1,5 +1,4 @@
-use camino::Utf8PathBuf;
-use sea_orm::*;
+use camino::{Utf8Path, Utf8PathBuf};
 use serde::{Deserialize, Serialize};
 
 use std::ops::Deref;
@@ -9,16 +8,17 @@ use std::str::FromStr;
 use super::*;
 
 /// [NormalizedPath] with extra constraint that it's absolute.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, Hash, DeriveValueType)]
-#[sea_orm(value_type = "String")]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, Hash, toasty::Embed)]
 #[serde(into = "String", try_from = "String")]
-pub struct NormalizedPathAbsolute {
-    path: Utf8PathBuf,
-}
+pub struct NormalizedPathAbsolute(String);
 
 impl NormalizedPathAbsolute {
+    pub fn as_path(&self) -> &Utf8Path {
+        Utf8Path::new(&self.0)
+    }
+
     pub fn to_path_buf(&self) -> Utf8PathBuf {
-        self.path.clone()
+        self.as_path().to_path_buf().clone()
     }
 
     pub fn as_str(&self) -> &str {
@@ -28,7 +28,7 @@ impl NormalizedPathAbsolute {
 
 impl std::fmt::Display for NormalizedPathAbsolute {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.path)
+        write!(f, "{}", self.as_str())
     }
 }
 
@@ -44,9 +44,7 @@ impl FromStr for NormalizedPathAbsolute {
             ));
         }
 
-        Ok(Self {
-            path: p.to_path_buf(),
-        })
+        Ok(Self(p.as_str().to_owned()))
     }
 }
 
@@ -73,21 +71,21 @@ impl From<NormalizedPathAbsolute> for String {
 }
 
 impl Deref for NormalizedPathAbsolute {
-    type Target = Utf8PathBuf;
+    type Target = Utf8Path;
 
     fn deref(&self) -> &Self::Target {
-        &self.path
+        &self.as_path()
     }
 }
 
 impl AsRef<str> for NormalizedPathAbsolute {
     fn as_ref(&self) -> &str {
-        self.path.as_str()
+        self.as_path().as_str()
     }
 }
 
 impl AsRef<Path> for NormalizedPathAbsolute {
     fn as_ref(&self) -> &Path {
-        self.path.as_std_path()
+        self.as_path().as_std_path()
     }
 }

@@ -13,18 +13,18 @@ pub enum ContentFolderError {
     #[snafu(display("The folder path must appear absolute"))]
     PathInvalid,
     #[snafu(display("Folder {id} does not exist."))]
-    NotFound { id: i32 },
+    NotFound { id: u64 },
     #[snafu(display("The content folder id is invalid: {id}"))]
     IDInvalid { id: String },
     #[snafu(display("Database error"))]
-    DB { source: sea_orm::DbErr },
+    DB { source: toasty::Error },
     #[snafu(display("Failed to save the operation log"))]
     Logger { source: LoggerError },
     #[snafu(display("Failed to create the folder on disk"))]
     IO { source: std::io::Error },
     #[snafu(display("Failed to load the torrent {id} requested to be moved"))]
     MovingTorrent {
-        id: i32,
+        id: u64,
         source: crate::database::torrent::TorrentError,
     },
 }

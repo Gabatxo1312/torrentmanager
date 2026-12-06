@@ -1,5 +1,4 @@
-use camino::Utf8PathBuf;
-use sea_orm::*;
+use camino::{Utf8Path, Utf8PathBuf};
 use serde::{Deserialize, Serialize};
 
 use std::ops::Deref;
@@ -9,16 +8,17 @@ use std::str::FromStr;
 use super::*;
 
 /// [NormalizedPath] with extra constraint that it contains no slashes.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, Hash, DeriveValueType)]
-#[sea_orm(value_type = "String")]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, Hash, toasty::Embed)]
 #[serde(into = "String", try_from = "String")]
-pub struct NormalizedPathComponent {
-    path: Utf8PathBuf,
-}
+pub struct NormalizedPathComponent(String);
 
 impl NormalizedPathComponent {
+    pub fn as_path(&self) -> &Utf8Path {
+        Utf8Path::new(&self.0)
+    }
+
     pub fn to_path_buf(&self) -> Utf8PathBuf {
-        self.path.clone()
+        self.as_path().to_path_buf().clone()
     }
 
     pub fn as_str(&self) -> &str {
@@ -28,7 +28,7 @@ impl NormalizedPathComponent {
 
 impl std::fmt::Display for NormalizedPathComponent {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.path)
+        write!(f, "{}", self.0)
     }
 }
 
@@ -51,9 +51,7 @@ impl FromStr for NormalizedPathComponent {
         }
 
         let p = NormalizedPath::from_str(s)?;
-        Ok(Self {
-            path: p.to_path_buf(),
-        })
+        Ok(Self(p.to_string()))
     }
 }
 
@@ -80,21 +78,20 @@ impl From<NormalizedPathComponent> for String {
 }
 
 impl Deref for NormalizedPathComponent {
-    type Target = Utf8PathBuf;
-
-    fn deref(&self) -> &Self::Target {
-        &self.path
+    type Target = Utf8Path;
+    fn deref(&self) -> &Utf8Path {
+        self.as_path()
     }
 }
 
 impl AsRef<str> for NormalizedPathComponent {
     fn as_ref(&self) -> &str {
-        self.path.as_str()
+        self.0.as_str()
     }
 }
 
 impl AsRef<Path> for NormalizedPathComponent {
     fn as_ref(&self) -> &Path {
-        self.path.as_std_path()
+        self.as_path().as_std_path()
     }
 }
