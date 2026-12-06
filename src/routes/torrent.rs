@@ -8,7 +8,7 @@ use serde::Deserialize;
 use snafu::prelude::*;
 
 use crate::database::content_folder::FolderView;
-use crate::database::torrent;
+use crate::database::torrent::Torrent;
 use crate::routes::content_folder::ContentFolderShowTemplate;
 use crate::state::flash_message::{FallibleTemplate, OperationStatus, StatusCookie};
 use crate::state::{AppStateContext, error::*};
@@ -33,7 +33,7 @@ pub struct MagnetForm {
 
 pub async fn upload_torrent(
     context: AppStateContext,
-    Path(id): Path<i32>,
+    Path(id): Path<u64>,
     jar: CookieJar,
     TypedMultipart(form): TypedMultipart<TorrentForm>,
 ) -> Result<Response, AppStateError> {
@@ -60,7 +60,7 @@ pub async fn upload_torrent(
 
 pub async fn upload_magnet(
     context: AppStateContext,
-    Path(id): Path<i32>,
+    Path(id): Path<u64>,
     jar: CookieJar,
     Form(form): Form<MagnetForm>,
 ) -> Result<Response, AppStateError> {
@@ -91,14 +91,14 @@ pub struct TorrentListTemplate {
     /// Global application state (errors/warnings)
     pub state: AppStateContext,
     /// Torrents stored in database
-    pub torrents: Vec<torrent::ModelEx>,
+    pub torrents: Vec<Torrent>,
 }
 
 pub async fn list(context: AppStateContext) -> Result<TorrentListTemplate, AppStateError> {
     let torrents = context
         .db
         .torrent()
-        .list_with_related()
+        .list()
         .await
         .boxed()
         .context(OtherSnafu)?;

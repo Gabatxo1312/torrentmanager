@@ -1,6 +1,6 @@
 use snafu::prelude::*;
 
-use crate::database::torrent;
+use crate::database::torrent::Torrent;
 
 use super::*;
 
@@ -12,11 +12,11 @@ use super::*;
 /// On the index page, `folder` is not populated.
 #[derive(Clone, Debug)]
 pub struct FolderView {
-    pub ancestors: Vec<Model>,
-    pub children: Vec<Model>,
-    pub folder: Option<Model>,
-    pub torrents: Vec<torrent::Model>,
-    pub moving_torrent: Option<torrent::Model>,
+    pub ancestors: Vec<ContentFolder>,
+    pub children: Vec<ContentFolder>,
+    pub folder: Option<ContentFolder>,
+    pub torrents: Vec<Torrent>,
+    pub moving_torrent: Option<Torrent>,
 }
 
 impl FolderView {
@@ -46,13 +46,17 @@ impl FolderView {
     // TODO: optimize with custom query
     pub async fn from_id(
         operator: &ContentFolderOperator<'_>,
-        id: i32,
-        moving_id: Option<i32>,
+        id: u64,
+        moving_id: Option<u64>,
     ) -> Result<Self, ContentFolderError> {
         let list = operator.list().await?;
 
         if let Some(folder) = list.iter().find(|x| x.id == id) {
-            let torrents = operator.torrent().list_for_folder(folder).await.unwrap();
+            let torrents = operator
+                .torrent()
+                .list_for_folder(folder.to_owned())
+                .await
+                .unwrap();
 
             let moving_torrent = if let Some(moving_id) = moving_id {
                 Some(

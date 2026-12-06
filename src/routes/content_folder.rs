@@ -8,7 +8,9 @@ use axum_extra::extract::CookieJar;
 use serde::{Deserialize, Serialize};
 use serde_with::serde_as;
 
-use crate::database::{content_folder, torrent};
+use crate::database::content_folder;
+use crate::database::content_folder::ContentFolder;
+use crate::database::torrent::Torrent;
 use crate::state::AppStateContext;
 use crate::state::error::AppStateError;
 use crate::state::flash_message::{
@@ -28,7 +30,7 @@ pub struct ContentFolderForm {
 pub struct MoveTorrentQuery {
     #[serde(default)]
     #[serde_as(as = "DeserializeFromStr")]
-    pub moving_id: Option<i32>,
+    pub moving_id: Option<u64>,
     #[serde(default)]
     pub moving_validate: bool,
 }
@@ -39,18 +41,18 @@ pub struct ContentFolderShowTemplate {
     /// Global application state
     pub state: AppStateContext,
     /// Current folder, unless we're on the index page
-    pub folder: Option<content_folder::Model>,
+    pub folder: Option<ContentFolder>,
     /// Torrents associated with the content folder (empty on index page)
-    pub torrents: Vec<torrent::Model>,
+    pub torrents: Vec<Torrent>,
     /// Folders with parent_id set to current folder
     // TODO: order by alphanumeric
-    pub children: Vec<content_folder::Model>,
+    pub children: Vec<ContentFolder>,
     /// Ancestors leading to this page (breadcrumb)
-    pub ancestors: Vec<content_folder::Model>,
+    pub ancestors: Vec<ContentFolder>,
     /// Operation status for UI confirmation (Cookie)
     pub flash: Option<OperationStatus>,
     /// Torrent being moved (if any)
-    pub moving_torrent: Option<torrent::Model>,
+    pub moving_torrent: Option<Torrent>,
 }
 
 impl ContentFolderShowTemplate {
@@ -83,7 +85,7 @@ impl FallibleTemplate for ContentFolderShowTemplate {
 
 pub async fn show(
     context: AppStateContext,
-    Path(id): Path<i32>,
+    Path(id): Path<u64>,
     status: StatusCookie,
     Query(moving): Query<MoveTorrentQuery>,
 ) -> Result<Response, AppStateError> {
@@ -165,7 +167,7 @@ pub async fn create_folder(
 pub async fn create_subfolder(
     context: AppStateContext,
     jar: CookieJar,
-    Path(id): Path<i32>,
+    Path(id): Path<u64>,
     Form(form): Form<ContentFolderForm>,
 ) -> Result<Result<FlashRedirect, ContentFolderShowTemplate>, AppStateError> {
     let view = content_folder::FolderView::from_id(&context.db.content_folder(), id, None).await?;

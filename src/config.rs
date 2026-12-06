@@ -83,8 +83,8 @@ pub struct AppConfig {
     #[serde(default = "AppConfig::default_listener_address")]
     pub listen: ListenerAddress,
 
-    #[serde(default = "AppConfig::default_sqlite_path")]
-    pub sqlite_path: Utf8PathBuf,
+    #[serde(default = "AppConfig::default_turso_path")]
+    pub turso_path: Utf8PathBuf,
 
     #[serde(default = "AppConfig::default_log_path")]
     pub log_path: Utf8PathBuf,
@@ -121,9 +121,9 @@ impl AppConfig {
         Utf8PathBuf::from_path_buf(config_dir).unwrap()
     }
 
-    pub fn default_sqlite_path() -> Utf8PathBuf {
+    pub fn default_turso_path() -> Utf8PathBuf {
         // At this point the directory has already been successfully created
-        Self::config_dir().join("database.sqlite")
+        Self::config_dir().join("database.db")
     }
 
     pub fn default_log_path() -> Utf8PathBuf {

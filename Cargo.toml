@@ -22,9 +22,7 @@ axum_typed_multipart = { version = "0.16.5", default-features = false }
 # UTF-8 paths for easier String/PathBuf interop
 camino = { version = "1.2.2", features = ["serde1"] }
 # Date/time management
-chrono = "0.4.44"
-# CLI parsing:
-#   derive: Parser derive macro
+chrono = "0.4.44"#   derive: Parser derive macro
 # Consider adding extra deps:
 #   shadow-rs: build information in CLI
 #   clap_mangen: generate manpage at build time
@@ -39,14 +37,14 @@ env_logger = "0.11.10"
 # Comment/uncomment below for development version
 # hightorrent_api = { path = "../hightorrent_api" }
 # hightorrent_api = { git = "https://github.com/angrynode/hightorrent_api", branch = "feat-sea-orm", features = [ "sea_orm" ] }
-hightorrent_api = { version = "0.2.2", features = [ "sea_orm" ] }
+hightorrent_api = { version = "0.2.2" }
 log = "0.4.29"
 # rqbit torrent client to resolve magnets
 librqbit = { git = "https://github.com/ikatson/rqbit" }
 # SQLite ORM
-sea-orm = { version = "2.0.0-rc.38", features = [ "runtime-tokio", "debug-print", "sqlx-sqlite"] }
+# sea-orm = { version = "2.0.0", features = [ "runtime-tokio", "debug-print", "sqlx-sqlite"] }
 # SQLite migrations
-sea-orm-migration = { version = "2.0.0-rc.38" }
+# sea-orm-migration = { version = "2.0.0" }
 # Serialization/deserialization, for example in path extractors
 serde = { version = "1.0.228", features = ["derive", "rc"] }
 # (De)serialization for operations log
@@ -63,6 +61,13 @@ static-serve = "0.6.1"
 #   sync: Mutex/RwLock support
 #   time: Sleep/Timeout support
 tokio = { version = "1.52.3", features = ["fs", "rt", "sync", "time"] }
+# new ORM
+toasty = {
+  git = "https://github.com/selfhoster1312/toasty",
+  branch = "feat-turso-json",
+  version = "0.12",
+  features = ["turso", "serde"],
+}
 # Multiple listener integration:
 #   axum08: axum Listener trait integration
 #   clap: CLI parsing

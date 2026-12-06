@@ -5,9 +5,9 @@ use crate::database::operation::Operation;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum ContentFolderOperation {
     Create {
-        id: i32,
+        id: u64,
         name: String,
-        parent: Option<(i32, String)>,
+        parent: Option<(u64, String)>,
     },
     UpdateName {
         id: i32,

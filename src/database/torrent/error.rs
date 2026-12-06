@@ -11,9 +11,11 @@ pub enum TorrentError {
     #[snafu(display("The magnet is invalid"))]
     InvalidLink { source: MagnetLinkError },
     #[snafu(display("Database error"))]
-    DB { source: sea_orm::DbErr },
+    DB { source: toasty::Error },
     #[snafu(display("The torrent (ID: {id}) does not exist"))]
-    NotFound { id: i32 },
+    NotFound { id: u64 },
+    #[snafu(display("The torrent (torrent_id: {id}) does not exist"))]
+    TorrentIDNotFound { id: TorrentID },
     #[snafu(display("The torrent (TorrentID: {id}) does not exist"))]
     NotFoundTorrentID { id: TorrentID },
     #[snafu(display("Failed to save the operation log"))]
@@ -21,5 +23,5 @@ pub enum TorrentError {
     #[snafu(display("Requested content folder not found"))]
     NoSuchContentFolder { id: i32 },
     #[snafu(display("The torrent ID {torrent_id} is already imported"))]
-    Duplicate { torrent_id: TorrentID },
+    Duplicate { torrent_id: String },
 }

@@ -5,24 +5,24 @@ use crate::database::operation::Operation;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum TorrentOperation {
     ImportTorrent {
-        id: i32,
+        id: u64,
         name: String,
-        folder: (i32, String),
+        folder: (u64, String),
     },
     ImportMagnet {
-        id: i32,
+        id: u64,
         name: String,
-        folder: (i32, String),
+        folder: (u64, String),
     },
     ResolveMagnet {
-        id: i32,
+        id: u64,
         name: String,
     },
     MoveTorrent {
-        id: i32,
+        id: u64,
         name: String,
-        previous_folder: (i32, String),
-        new_folder: (i32, String),
+        previous_folder: (u64, String),
+        new_folder: (u64, String),
     },
 }
 

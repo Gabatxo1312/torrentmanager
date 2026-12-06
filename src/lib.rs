@@ -7,7 +7,6 @@ pub mod config;
 pub mod database;
 pub mod extractors;
 pub mod middleware;
-pub mod migration;
 pub mod resolver;
 pub mod routes;
 pub mod state;

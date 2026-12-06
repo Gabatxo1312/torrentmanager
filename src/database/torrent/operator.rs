@@ -1,10 +1,9 @@
 use hightorrent_api::hightorrent::{MagnetLink, TorrentFile, TorrentID};
-use sea_orm::*;
 use snafu::prelude::*;
 
 use std::ops::Deref;
 
-use crate::database::content_folder;
+use crate::database::content_folder::ContentFolder;
 use crate::database::operation::Table;
 use crate::database::operator::{DatabaseOperator, TableOperator};
 use crate::resolver::ResolverAction;
@@ -31,34 +30,24 @@ impl TableOperator for TorrentOperator<'_> {
 }
 
 impl TorrentOperator<'_> {
-    /// List torrents with related content_folder
-    ///
-    /// Should not fail, unless SQLite was corrupted for some reason.
-    pub async fn list_with_related(&self) -> Result<Vec<ModelEx>, TorrentError> {
-        Entity::load()
-            .with(content_folder::Entity)
-            .all(&self.state.database)
-            .await
-            .context(DBSnafu)
+    fn db(&self) -> toasty::Db {
+        self.state.database.clone()
     }
 
     /// List torrents
     ///
-    /// Should not fail, unless SQLite was corrupted for some reason.
-    pub async fn list(&self) -> Result<Vec<Model>, TorrentError> {
-        Entity::find()
-            .all(&self.state.database)
-            .await
-            .context(DBSnafu)
+    /// Should not fail, unless Turso was corrupted for some reason.
+    pub async fn list(&self) -> Result<Vec<Torrent>, TorrentError> {
+        Torrent::all().exec(&mut self.db()).await.context(DBSnafu)
     }
 
     /// List torrents for a given content folder
     ///
-    /// Should not fail, unless SQLite was corrupted for some reason.
+    /// Should not fail, unless Turso was corrupted for some reason.
     pub async fn list_for_folder(
         &self,
-        folder: &content_folder::Model,
-    ) -> Result<Vec<Model>, TorrentError> {
+        folder: ContentFolder,
+    ) -> Result<Vec<Torrent>, TorrentError> {
         // TODO: optimization
         Ok(self
             .list()
@@ -70,31 +59,31 @@ impl TorrentOperator<'_> {
 
     /// Count torrents
     ///
-    /// Should not fail, unless SQLite was corrupted for some reason.
-    pub async fn count(&self) -> Result<usize, TorrentError> {
-        // TODO: there may be a faster sea_orm operation for this
-        Ok(self.list().await?.len())
+    /// Should not fail, unless Turso was corrupted for some reason.
+    pub async fn count(&self) -> Result<u64, TorrentError> {
+        Torrent::all()
+            .count()
+            .exec(&mut self.db())
+            .await
+            .context(DBSnafu)
     }
 
-    pub async fn get(&self, id: i32) -> Result<Model, TorrentError> {
-        let db = &self.state.database;
-
-        Entity::find_by_id(id)
-            .one(db)
+    pub async fn get(&self, id: u64) -> Result<Torrent, TorrentError> {
+        Torrent::filter_by_id(id)
+            .first()
+            .exec(&mut self.db())
             .await
             .context(DBSnafu)?
             .ok_or(TorrentError::NotFound { id })
     }
 
-    pub async fn get_by_torrent_id(&self, id: &TorrentID) -> Result<Model, TorrentError> {
-        let db = &self.state.database;
-
-        Entity::find()
-            .filter(Column::TorrentId.eq(id.clone()))
-            .one(db)
+    pub async fn get_by_torrent_id(&self, id: &TorrentID) -> Result<Torrent, TorrentError> {
+        Torrent::filter(Torrent::fields().torrent_id().eq(id.to_string()))
+            .first()
+            .exec(&mut self.db())
             .await
             .context(DBSnafu)?
-            .ok_or(TorrentError::NotFoundTorrentID { id: id.clone() })
+            .ok_or(TorrentError::TorrentIDNotFound { id: id.to_owned() })
     }
 
     /// Import a magnet link
@@ -105,35 +94,38 @@ impl TorrentOperator<'_> {
     /// - the magnet file is invalid
     pub async fn import_magnet(
         &self,
-        folder: content_folder::Model,
+        folder: ContentFolder,
         magnet: String,
-    ) -> Result<Model, TorrentError> {
+    ) -> Result<Torrent, TorrentError> {
         let magnet = MagnetLink::new(&magnet).context(InvalidLinkSnafu)?;
         let torrent_id = magnet.id();
 
         // Check duplicates
         let list = self.list().await?;
 
-        if list.iter().find(|x| x.torrent_id == torrent_id).is_some() {
-            return Err(TorrentError::Duplicate { torrent_id });
+        if list
+            .iter()
+            .find(|x| x.torrent_id == torrent_id.to_string())
+            .is_some()
+        {
+            return Err(TorrentError::Duplicate {
+                torrent_id: torrent_id.to_string(),
+            });
         }
 
-        let model = ActiveModel {
-            torrent_id: Set(torrent_id.clone()),
-            torrent_file: Set(None),
-            magnet_link: Set(magnet.clone()),
-            name: Set(magnet.name().to_string()),
-            status: Set(TorrentStatus::Resolving),
-            content_folder_id: Set(folder.id),
-            ..Default::default()
-        }
-        .save(&self.state.database)
+        let model = toasty::create!(Torrent {
+            torrent_id: torrent_id.to_string().clone(),
+            torrent_file: None,
+            magnet_link: magnet.to_string().clone(),
+            name: magnet.name().to_string(),
+            status: TorrentStatus::Resolving,
+            content_folder_id: folder.id
+        })
+        .exec(&mut self.db())
         .await
         .context(DBSnafu)?;
 
         // Should not fail
-        let model = model.try_into_model().unwrap();
-
         self.log_create(TorrentOperation::ImportMagnet {
             id: model.id,
             name: magnet.name().to_string(),
@@ -161,36 +153,36 @@ impl TorrentOperator<'_> {
     /// - the torrent file is invalid
     pub async fn import_torrent(
         &self,
-        folder: content_folder::Model,
+        folder: ContentFolder,
         file: axum::body::Bytes,
-    ) -> Result<Model, TorrentError> {
+    ) -> Result<Torrent, TorrentError> {
         let torrent = TorrentFile::from_slice(&file).context(InvalidFileSnafu)?;
         let torrent_id = torrent.id();
 
         // Check duplicates
-        let list = self.list().await?;
-
-        if let Some(already_torrent) = list.iter().find(|x| x.torrent_id == torrent_id) {
+        if let Some(already_torrent) =
+            Torrent::filter(Torrent::fields().torrent_id().eq(torrent_id.to_string()))
+                .first()
+                .exec(&mut self.db())
+                .await
+                .context(DBSnafu)?
+        {
             return self
-                .update_from_torrent_file(already_torrent.clone(), folder, torrent)
+                .update_from_torrent_file(already_torrent, folder, torrent)
                 .await;
         }
 
-        let model = ActiveModel {
-            torrent_id: Set(torrent.id()),
-            torrent_file: Set(Some(torrent.clone())),
-            magnet_link: Set(torrent.magnet_link().unwrap()),
-            name: Set(torrent.name().to_string()),
-            status: Set(TorrentStatus::Downloading),
-            content_folder_id: Set(folder.id),
-            ..Default::default()
-        }
-        .save(&self.state.database)
+        let model = toasty::create!(Torrent {
+            torrent_id: torrent.id().to_string(),
+            torrent_file: Some(torrent.to_vec()),
+            magnet_link: torrent.magnet_link().unwrap().to_string(),
+            name: torrent.name().to_string(),
+            status: TorrentStatus::Downloading,
+            content_folder_id: folder.id,
+        })
+        .exec(&mut self.db())
         .await
         .context(DBSnafu)?;
-
-        // Should not fail
-        let model = model.try_into_model().unwrap();
 
         self.log_create(TorrentOperation::ImportTorrent {
             id: model.id,
@@ -209,19 +201,19 @@ impl TorrentOperator<'_> {
     /// by checking torrent content.
     pub async fn move_folder(
         &self,
-        torrent: Model,
-        folder: &content_folder::Model,
-    ) -> Result<Model, TorrentError> {
+        mut torrent: Torrent,
+        folder: &ContentFolder,
+    ) -> Result<Torrent, TorrentError> {
         let previous_folder = self
             .content_folder()
             .find_by_id(torrent.content_folder_id)
             .await
             .unwrap();
 
-        let mut active_model: ActiveModel = torrent.into();
-        active_model.content_folder_id = Set(folder.id);
-        let torrent = active_model
-            .update(&self.state.database)
+        torrent
+            .update()
+            .content_folder_id(folder.id)
+            .exec(&mut self.db())
             .await
             .context(DBSnafu)?;
 
@@ -243,10 +235,10 @@ impl TorrentOperator<'_> {
     /// Also updates the associated content folder.
     async fn update_from_torrent_file(
         &self,
-        torrent: Model,
-        folder: content_folder::Model,
+        mut torrent: Torrent,
+        folder: ContentFolder,
         file: TorrentFile,
-    ) -> Result<Model, TorrentError> {
+    ) -> Result<Torrent, TorrentError> {
         if torrent.torrent_file.is_some() {
             // TODO: merge trackers found in magnet/torrent?
             return Err(TorrentError::Duplicate {
@@ -260,32 +252,35 @@ impl TorrentOperator<'_> {
             .await
             .unwrap();
 
-        let mut active_model: ActiveModel = torrent.clone().into();
-        active_model.torrent_file = Set(Some(file));
-        active_model.status = Set(TorrentStatus::Downloading);
-
-        let mut folder_operation_log = None;
-
-        // Override previous folder if needed
-        if previous_folder.id != folder.id {
-            active_model.content_folder_id = Set(folder.id);
-            folder_operation_log = Some(TorrentOperation::MoveTorrent {
+        let folder_operation_log =
+            (previous_folder.id != folder.id).then(|| TorrentOperation::MoveTorrent {
                 id: torrent.id,
                 name: torrent.name.clone(),
                 previous_folder: (previous_folder.id, previous_folder.name.to_string()),
                 new_folder: (folder.id, folder.name.to_string()),
             });
+
+        let mut update = torrent
+            .update()
+            .torrent_file(Some(file.to_vec()))
+            .status(TorrentStatus::Downloading);
+
+        // Override previous folder if needed
+        if folder_operation_log.is_some() {
+            update = update.content_folder_id(folder.id);
         }
 
-        let torrent = active_model
-            .update(&self.state.database)
+        update
+            .exec(&mut self.state.database.clone())
             .await
             .context(DBSnafu)?;
 
         // Cancel any pending resolution operation
         self.state
             .resolver
-            .send(ResolverAction::Cancel(torrent.torrent_id.clone()))
+            .send(ResolverAction::Cancel(
+                TorrentID::new(torrent.torrent_id.clone()).expect("Invalid TorrentID"),
+            ))
             .expect("resolver sender channel has been closed");
 
         self.log_update(TorrentOperation::ResolveMagnet {

@@ -1,4 +1,3 @@
-use sea_orm::*;
 use snafu::prelude::*;
 
 use std::ops::Deref;
@@ -30,12 +29,16 @@ impl TableOperator for ContentFolderOperator<'_> {
 }
 
 impl ContentFolderOperator<'_> {
+    fn db(&self) -> toasty::Db {
+        self.state.database.clone()
+    }
+
     /// List content folders
     ///
-    /// Should not fail, unless SQLite was corrupted for some reason.
-    pub async fn list(&self) -> Result<Vec<Model>, ContentFolderError> {
-        Entity::find()
-            .all(&self.state.database)
+    /// Should not fail, unless Turso was corrupted for some reason.
+    pub async fn list(&self) -> Result<Vec<ContentFolder>, ContentFolderError> {
+        ContentFolder::all()
+            .exec(&mut self.db())
             .await
             .context(DBSnafu)
     }
@@ -45,16 +48,13 @@ impl ContentFolderOperator<'_> {
     /// Fails if:
     ///
     /// - the requested ID does not exist
-    pub async fn find_by_id(&self, id: i32) -> Result<Model, ContentFolderError> {
-        let content_folder = Entity::find_by_id(id)
-            .one(&self.state.database)
+    pub async fn find_by_id(&self, id: u64) -> Result<ContentFolder, ContentFolderError> {
+        ContentFolder::filter_by_id(id)
+            .first()
+            .exec(&mut self.db())
             .await
-            .context(DBSnafu)?;
-
-        match content_folder {
-            Some(category) => Ok(category),
-            None => Err(ContentFolderError::NotFound { id }),
-        }
+            .context(DBSnafu)?
+            .ok_or(ContentFolderError::NotFound { id })
     }
 
     /// Create a new content folder
@@ -65,9 +65,9 @@ impl ContentFolderOperator<'_> {
     /// - path parent directory does not exist (to avoid completely wrong paths)
     pub async fn create(
         &self,
-        parent: Option<Model>,
+        parent: Option<ContentFolder>,
         name: String,
-    ) -> Result<Model, ContentFolderError> {
+    ) -> Result<ContentFolder, ContentFolderError> {
         let name = NormalizedPathComponent::from_str(&name)
             .map_err(|_e| ContentFolderError::NameInvalid)?;
 
@@ -77,23 +77,23 @@ impl ContentFolderOperator<'_> {
             .as_ref()
             .map(|x| x.children_from_list(&list))
             .unwrap_or(vec![]);
-        if siblings.iter().any(|x| x.name == name) {
+
+        if siblings
+            .iter()
+            .any(|x| x.name == toasty::Json(name.clone()))
+        {
             return Err(ContentFolderError::NameTaken {
                 name: name.to_string(),
             });
         }
 
-        let model = ActiveModel {
-            name: Set(name),
-            parent_id: Set(parent.as_ref().map(|x| x.id)),
-            ..Default::default()
-        }
-        .save(&self.state.database)
+        let model = toasty::create!(ContentFolder {
+            name: name,
+            parent_id: parent.as_ref().map(|x| x.id)
+        })
+        .exec(&mut self.db())
         .await
         .context(DBSnafu)?;
-
-        // Should not fail
-        let model = model.try_into_model().unwrap();
 
         // If the folder already exists, it's not an error. Maybe it was
         // created manually before importing to TorrentManager.

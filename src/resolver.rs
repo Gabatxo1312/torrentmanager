@@ -1,6 +1,5 @@
 use hightorrent_api::hightorrent::{MagnetLink, TorrentFile, TorrentID};
 use librqbit::*;
-use sea_orm::*;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::task::JoinHandle;
 use tokio::time::{Duration, sleep};
@@ -9,9 +8,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::database::operator::{DatabaseOperator, TableOperator};
-use crate::database::torrent::{
-    ActiveModel as TorrentActiveModel, Model as TorrentModel, TorrentOperation,
-};
+use crate::database::torrent::{Torrent, TorrentOperation};
 use crate::state::AppState;
 
 #[derive(Clone, Debug)]
@@ -108,7 +105,7 @@ impl Resolver {
     /// When the magnet is resolved, save the new value in the DB.
     pub async fn serve(&mut self) {
         log::info!("Starting the magnet resolver. Checking for saved unresolved magnets.");
-        let unresolved_torrents: Vec<TorrentModel> = self
+        let unresolved_torrents: Vec<Torrent> = self
             .operator
             .torrent()
             .list()
@@ -119,7 +116,9 @@ impl Resolver {
             .collect();
         for torrent in unresolved_torrents {
             // Start a new resolving task
-            self.resolve(torrent.magnet_link);
+            let magnet_link = MagnetLink::new(&torrent.magnet_link).expect("invalid TorrentID");
+
+            self.resolve(magnet_link);
         }
 
         // Now keep looking for new magnets to resolve
@@ -178,7 +177,7 @@ impl Resolver {
             let torrent_file = handle.await.unwrap();
 
             // If the torrent was deleted for some reason, this is a no-op
-            if let Ok(torrent) = self
+            if let Ok(mut torrent) = self
                 .operator
                 .torrent()
                 .get_by_torrent_id(&finished_id)
@@ -191,12 +190,12 @@ impl Resolver {
                     continue;
                 }
 
-                let mut active_torrent: TorrentActiveModel = torrent.into();
-                active_torrent.torrent_file = Set(Some(torrent_file));
-                let torrent = active_torrent
-                    .update(&self.operator.state.database)
-                    .await
-                    .unwrap();
+                toasty::update!(torrent {
+                    torrent_file: Some(torrent_file.to_vec())
+                })
+                .exec(&mut self.operator.state.database.clone())
+                .await
+                .unwrap();
 
                 // TODO: log errors instead of failing
                 self.operator

@@ -1,12 +1,11 @@
 use hightorrent_api::hightorrent::{SingleTarget, TorrentContent, TorrentList};
 use hightorrent_api::{Api, QBittorrentClient};
-use sea_orm::*;
 use snafu::prelude::*;
+use toasty::Db;
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::config::AppConfig;
 use crate::extractors::user::User;
-use crate::migration::{Migrator, MigratorTrait};
 use crate::resolver::ResolverAction;
 
 mod context;
@@ -29,8 +28,8 @@ pub struct AppState {
     // Global configuration for TorrentManager
     pub config: AppConfig,
 
-    /// Sqlite database
-    pub database: DatabaseConnection,
+    /// Turso database
+    pub database: Db,
 
     /// Append-only log for operations
     pub logger: Logger,
@@ -56,14 +55,16 @@ impl AppState {
         )
         .context(InitAPISnafu)?;
 
-        let sqlite_path = config.sqlite_path.clone();
-        let database = Database::connect(format!("sqlite://{}?mode=rwc", sqlite_path))
-            .await
-            .context(SqliteSnafu)?;
+        let turso_path = config.turso_path.clone();
 
-        Migrator::up(&database, None)
+        let database = toasty::Db::builder()
+            .models(toasty::models!(crate::*))
+            .connect(format!("turso:{}", turso_path).as_str())
             .await
-            .context(MigrationSnafu)?;
+            .context(TursoSnafu)?;
+
+        // Create tables based on registered models
+        database.push_schema().await.context(MigrationSnafu)?;
 
         let logger = Logger::new(config.log_path.clone())
             .await
