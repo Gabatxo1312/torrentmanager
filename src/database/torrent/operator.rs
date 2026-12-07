@@ -1,9 +1,10 @@
+use camino::Utf8PathBuf;
 use hightorrent_api::hightorrent::{MagnetLink, TorrentFile, TorrentID};
 use snafu::prelude::*;
 
 use std::ops::Deref;
 
-use crate::database::content_folder::ContentFolder;
+use crate::database::content_folder::{ContentFolder, ContentFolderError, ContentFolderOperator};
 use crate::database::operation::Table;
 use crate::database::operator::{DatabaseOperator, TableOperator};
 use crate::resolver::ResolverAction;
@@ -324,5 +325,13 @@ impl TorrentOperator<'_> {
         }
 
         Ok(torrent)
+    }
+
+    pub async fn extract_path(&self, torrent: Torrent) -> Result<Utf8PathBuf, ContentFolderError> {
+        let list = ContentFolderOperator { db: self.db }.list().await?;
+
+        Ok(torrent
+            .content_folder
+            .path_from_list(self.state.config.media_dir.as_path(), &list))
     }
 }

@@ -1,4 +1,3 @@
-use camino::Utf8PathBuf;
 use hightorrent_api::hightorrent::{MagnetLink, TorrentFile, TorrentID};
 
 use crate::database::content_folder::ContentFolder;
@@ -21,7 +20,7 @@ pub struct Torrent {
     #[index]
     pub content_folder_id: u64,
     #[belongs_to]
-    pub content_folder: toasty::Deferred<ContentFolder>,
+    pub content_folder: ContentFolder,
     pub status: TorrentStatus,
 }
 

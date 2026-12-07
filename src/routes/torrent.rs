@@ -4,12 +4,11 @@ use axum::extract::{Form, Path};
 use axum::response::{IntoResponse, Response};
 use axum_extra::extract::CookieJar;
 use axum_typed_multipart::{TryFromMultipart, TypedMultipart};
-use hightorrent_api::hightorrent::TorrentFile;
 use serde::Deserialize;
 use snafu::prelude::*;
 
 use crate::database::content_folder::FolderView;
-use crate::database::torrent::{Torrent, TorrentOperator};
+use crate::database::torrent::Torrent;
 use crate::downloader::Downloader;
 use crate::routes::content_folder::ContentFolderShowTemplate;
 use crate::state::flash_message::{FallibleTemplate, FlashRedirect, OperationStatus, StatusCookie};
@@ -39,7 +38,9 @@ pub async fn upload_torrent(
     jar: CookieJar,
     TypedMultipart(form): TypedMultipart<TorrentForm>,
 ) -> Result<Response, AppStateError> {
-    let view = FolderView::from_id(&context.db.content_folder(), id, None).await?;
+    let view = FolderView::from_id(&context.db.content_folder(), id, None)
+        .await
+        .context(ContentFolderViewSnafu)?;
 
     if let Err(e) = context
         .db
@@ -66,7 +67,9 @@ pub async fn upload_magnet(
     jar: CookieJar,
     Form(form): Form<MagnetForm>,
 ) -> Result<Response, AppStateError> {
-    let view = FolderView::from_id(&context.db.content_folder(), id, None).await?;
+    let view = FolderView::from_id(&context.db.content_folder(), id, None)
+        .await
+        .context(ContentFolderViewSnafu)?;
 
     if let Err(e) = context
         .db
@@ -137,9 +140,9 @@ pub async fn download(
 
         Ok(Ok(status.redirect(&uri)))
     } else {
-        let status = StatusCookie::error(jar, format!("The torrent has failed to download",));
+        let status = StatusCookie::error(jar, "The torrent has failed to download".to_string());
 
-        let uri = format!("/folders");
+        let uri = "/folders".to_string();
 
         Ok(Ok(status.redirect(&uri)))
     }

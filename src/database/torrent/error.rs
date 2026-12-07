@@ -1,7 +1,7 @@
 use hightorrent_api::hightorrent::{MagnetLinkError, TorrentFileError, TorrentID};
 use snafu::prelude::*;
 
-use crate::state::logger::LoggerError;
+use crate::{database::content_folder::ContentFolderError, state::logger::LoggerError};
 
 #[derive(Debug, Snafu)]
 #[snafu(visibility(pub))]
@@ -24,4 +24,6 @@ pub enum TorrentError {
     NoSuchContentFolder { id: i32 },
     #[snafu(display("The torrent ID {torrent_id} is already imported"))]
     Duplicate { torrent_id: String },
+    #[snafu(display("Extract failed"))]
+    ExtractPath { source: ContentFolderError },
 }

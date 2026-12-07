@@ -63,6 +63,8 @@ impl AppState {
             .await
             .context(TursoSnafu)?;
 
+        // database.push_schema().await.unwrap();
+
         let logger = Logger::new(config.log_path.clone())
             .await
             .context(LoggerSnafu)?;

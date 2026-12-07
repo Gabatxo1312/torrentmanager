@@ -15,6 +15,8 @@ pub mod state;
 
 use state::error::AppStateError;
 
+use crate::database::operator::DatabaseOperator;
+
 pub fn router(state: state::AppState) -> Router {
     // Embed the assets in the binary, generating the static_router function
     embed_assets!("assets", allow_unknown_extensions = true);
@@ -64,9 +66,26 @@ where
     let state = state::AppState::new(config, sender).await?;
     let app = router(state.clone());
 
+    let state_2 = state.clone();
+
     tokio::task::spawn(async move {
         // Spawn the background task to resolve magnets
-        resolver::Resolver::new(state, receiver).await.serve().await
+        resolver::Resolver::new(state_2, receiver)
+            .await
+            .serve()
+            .await
+    });
+
+    let state_3 = state.clone();
+
+    tokio::task::spawn(async move {
+        // Spawn the background task to resolve magnets
+        importer::Importer::new(DatabaseOperator {
+            state: state_3,
+            user: None,
+        })
+        .serve()
+        .await
     });
 
     axum::serve(listener, app.into_make_service())

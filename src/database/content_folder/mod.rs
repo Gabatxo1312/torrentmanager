@@ -1,6 +1,6 @@
 mod error;
 pub use error::*;
-mod folder_view;
+pub mod folder_view;
 pub use folder_view::*;
 mod model;
 pub use model::*;
