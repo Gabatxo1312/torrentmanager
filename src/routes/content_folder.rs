@@ -7,12 +7,13 @@ use axum::response::{IntoResponse, Response};
 use axum_extra::extract::CookieJar;
 use serde::{Deserialize, Serialize};
 use serde_with::serde_as;
+use snafu::prelude::*;
 
 use crate::database::content_folder;
 use crate::database::content_folder::ContentFolder;
 use crate::database::torrent::Torrent;
 use crate::state::AppStateContext;
-use crate::state::error::AppStateError;
+use crate::state::error::*;
 use crate::state::flash_message::{
     FallibleTemplate, FlashRedirect, FlashTemplate, OperationStatus, StatusCookie,
 };
@@ -92,7 +93,8 @@ pub async fn show(
     // 404 if requested ID does not exist
     let view =
         content_folder::FolderView::from_id(&context.db.content_folder(), id, moving.moving_id)
-            .await?;
+            .await
+            .context(ContentFolderViewSnafu)?;
 
     if view.moving_torrent.is_some() && moving.moving_validate {
         // Request to effectively move the torrent to this folder
@@ -170,7 +172,9 @@ pub async fn create_subfolder(
     Path(id): Path<u64>,
     Form(form): Form<ContentFolderForm>,
 ) -> Result<Result<FlashRedirect, ContentFolderShowTemplate>, AppStateError> {
-    let view = content_folder::FolderView::from_id(&context.db.content_folder(), id, None).await?;
+    let view = content_folder::FolderView::from_id(&context.db.content_folder(), id, None)
+        .await
+        .context(ContentFolderViewSnafu)?;
     match context
         .db
         .content_folder()

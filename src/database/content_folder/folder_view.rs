@@ -1,8 +1,19 @@
 use snafu::prelude::*;
 
-use crate::database::torrent::Torrent;
+use crate::database::content_folder::ContentFolderError;
+use crate::database::torrent::{Torrent, TorrentError};
 
 use super::*;
+
+#[derive(Snafu, Debug)]
+pub enum FolderViewError {
+    #[snafu(display("Failed to load the torrent {id} requested to be moved"))]
+    MovingTorrent { id: u64, source: TorrentError },
+    #[snafu(display("Failed to load the Content Folder with {id}"))]
+    FolderNotFound { id: u64 },
+    #[snafu(display("Failed to load the Content Folder lis "))]
+    ContentFolderList { source: ContentFolderError },
+}
 
 /// A loaded folder, with all surrounding entities loaded as well:
 ///
@@ -48,45 +59,46 @@ impl FolderView {
         operator: &ContentFolderOperator<'_>,
         id: u64,
         moving_id: Option<u64>,
-    ) -> Result<Self, ContentFolderError> {
-        let list = operator.list().await?;
+    ) -> Result<Self, FolderViewError> {
+        let list = operator.list().await.context(ContentFolderListSnafu)?;
 
-        if let Some(folder) = list.iter().find(|x| x.id == id) {
-            let torrents = operator
-                .torrent()
-                .list_for_folder(folder.to_owned())
-                .await
-                .unwrap();
+        let folder = list
+            .iter()
+            .find(|x| x.id == id)
+            .context(FolderNotFoundSnafu { id })?;
 
-            let moving_torrent = if let Some(moving_id) = moving_id {
-                Some(
-                    operator
-                        .torrent()
-                        .get(moving_id)
-                        .await
-                        .context(MovingTorrentSnafu { id: moving_id })?,
-                )
-            } else {
-                None
-            };
+        let torrents = operator
+            .torrent()
+            .list_for_folder(folder.to_owned())
+            .await
+            .unwrap();
 
-            Ok(Self {
-                ancestors: folder
-                    .ancestors_from_list(&list)
-                    .into_iter()
-                    .cloned()
-                    .collect(),
-                children: folder
-                    .children_from_list(&list)
-                    .into_iter()
-                    .cloned()
-                    .collect(),
-                folder: Some(folder.clone()),
-                torrents,
-                moving_torrent,
-            })
+        let moving_torrent = if let Some(moving_id) = moving_id {
+            Some(
+                operator
+                    .torrent()
+                    .get(moving_id)
+                    .await
+                    .context(MovingTorrentSnafu { id: moving_id })?,
+            )
         } else {
-            Err(ContentFolderError::NotFound { id })
-        }
+            None
+        };
+
+        Ok(Self {
+            ancestors: folder
+                .ancestors_from_list(&list)
+                .into_iter()
+                .cloned()
+                .collect(),
+            children: folder
+                .children_from_list(&list)
+                .into_iter()
+                .cloned()
+                .collect(),
+            folder: Some(folder.clone()),
+            torrents,
+            moving_torrent,
+        })
     }
 }

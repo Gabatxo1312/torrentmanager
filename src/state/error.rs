@@ -41,6 +41,10 @@ pub enum AppStateError {
     NotResolved { name: String },
     #[snafu(display("Torrent client error"))]
     Client { source: hightorrent_api::ApiError },
+    #[snafu(display("Content folde view error"))]
+    ContentFolderView {
+        source: crate::database::content_folder::folder_view::FolderViewError,
+    },
 }
 
 impl AppStateError {

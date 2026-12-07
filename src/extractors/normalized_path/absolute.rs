@@ -74,7 +74,7 @@ impl Deref for NormalizedPathAbsolute {
     type Target = Utf8Path;
 
     fn deref(&self) -> &Self::Target {
-        &self.as_path()
+        self.as_path()
     }
 }
 

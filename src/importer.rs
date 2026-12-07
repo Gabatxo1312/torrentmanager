@@ -1,26 +1,38 @@
+use crate::database::torrent::*;
+use crate::state::AppState;
 use camino::{Utf8Path, Utf8PathBuf};
 use hightorrent_api::{Api, QBittorrentClient, hightorrent::SingleTarget};
+use snafu::prelude::*;
 use std::os::unix::fs::symlink;
+use std::rc::Rc;
 use std::{fs, io};
+use tokio::time::{Duration, sleep};
 
 use crate::{
     database::{
         operator::DatabaseOperator,
-        torrent::{Torrent, TorrentError, TorrentStatus},
+        torrent::{TorrentError, TorrentStatus},
     },
-    state::error::{ClientSnafu, LoggerSnafu},
+    state::error::ClientSnafu,
 };
-
-use snafu::prelude::*;
 
 pub struct Importer {
     operator: DatabaseOperator,
-    client: QBittorrentClient,
 }
 
 impl Importer {
-    pub fn new(client: QBittorrentClient, operator: DatabaseOperator) -> Self {
-        Self { client, operator }
+    pub fn new(operator: DatabaseOperator) -> Self {
+        Self { operator }
+    }
+
+    pub async fn serve(&self) {
+        loop {
+            if let Err(error) = self.list_downloading_torrent().await {
+                log::error!("Importer:: {:#?}", error);
+            }
+
+            sleep(Duration::from_millis(10000)).await
+        }
     }
 
     pub async fn list_downloading_torrent(&self) -> Result<(), TorrentError> {
@@ -29,25 +41,45 @@ impl Importer {
             .torrent()
             .filter_by_status(TorrentStatus::Downloading)
             .await?;
+        let client: QBittorrentClient = self.operator.clone().state.torrent_client;
 
-        for t in downloading_torrent {
-            let target = SingleTarget::new(&t.torrent_id).unwrap();
+        for torrent in downloading_torrent {
+            let target = SingleTarget::new(&torrent.torrent_id).unwrap();
 
             // See if Qbittorrent is 100%
-            if let Ok(qb_torrent) = self.client.get(&target).await.context(ClientSnafu) {
+            if let Ok(qb_torrent) = client.get(&target).await.context(ClientSnafu) {
                 match qb_torrent {
-                    Some(torrent) => {
-                        if torrent.progress == 100 {
+                    Some(qb_torrent) => {
+                        if qb_torrent.progress == 100 {
                             self.operator
                                 .torrent()
-                                .update_status(t, TorrentStatus::Downloaded)
+                                .update_status(torrent.clone(), TorrentStatus::Downloaded)
                                 .await?;
 
-                            // self.symlink_flatten(
-                            //     Utf8Path::new(torrent.path),
-                            //     Utf8Path::new(t.path),
-                            //
-                            // );
+                            let mut src = Utf8PathBuf::from(&qb_torrent.path);
+
+                            if let Ok(entries) = src.read_dir_utf8() {
+                                let entries: Vec<_> = entries
+                                    .into_iter()
+                                    .filter_map(|file| file.ok())
+                                    .filter(|file| file.path().file_name().is_some())
+                                    .collect();
+
+                                if let Some(first) = entries.first() {
+                                    if entries.len() == 1 && first.path().is_dir() {
+                                        src = src.join(first.path().file_name().unwrap())
+                                    }
+                                }
+                            }
+
+                            let dst = &self
+                                .operator
+                                .torrent()
+                                .extract_path(torrent)
+                                .await
+                                .context(ExtractPathSnafu)?;
+
+                            let _ = self.symlink_recursive(&src, dst);
                         }
                     }
                     None => log::error!("There are a difference between DB and Qbittorrent"),
@@ -58,16 +90,17 @@ impl Importer {
         Ok(())
     }
 
-    fn symlink_flatten(&self, src: &Utf8Path, dst: &Utf8Path) -> io::Result<()> {
+    fn symlink_recursive(&self, src: &Utf8Path, dst: &Utf8Path) -> io::Result<()> {
         for entry in src.read_dir_utf8()? {
             let entry = entry?;
             let file_type = entry.file_type()?;
             let src_path = entry.path();
+            let dst_path: Utf8PathBuf = dst.join(entry.file_name());
 
             if file_type.is_dir() {
-                self.symlink_flatten(src_path, dst)?;
+                fs::create_dir_all(&dst_path)?;
+                self.symlink_recursive(src_path, &dst_path)?;
             } else {
-                let dst_path: Utf8PathBuf = dst.join(entry.file_name());
                 let abs_src = src_path.canonicalize_utf8()?;
                 symlink(abs_src, dst_path)?;
             }

@@ -48,7 +48,7 @@ impl<'a> Downloader<'a> {
     /// Get torrent file from torrent_file in Torrent
     fn torrent_file(&self) -> Result<TorrentFile, AppStateError> {
         Ok(
-            TorrentFile::from_slice(&self.torrent.torrent_file.as_ref().context(
+            TorrentFile::from_slice(self.torrent.torrent_file.as_ref().context(
                 NotResolvedSnafu {
                     name: self.torrent.name.clone(),
                 },
@@ -63,6 +63,6 @@ impl<'a> Downloader<'a> {
 
         path.push(self.torrent.torrent_id().as_str());
 
-        return path;
+        path
     }
 }
