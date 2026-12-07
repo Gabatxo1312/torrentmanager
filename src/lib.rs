@@ -5,7 +5,9 @@ use static_serve::embed_assets;
 
 pub mod config;
 pub mod database;
+pub mod downloader;
 pub mod extractors;
+pub mod importer;
 pub mod middleware;
 pub mod resolver;
 pub mod routes;
@@ -40,6 +42,7 @@ pub fn router(state: state::AppState) -> Router {
             post(routes::torrent::upload_magnet),
         )
         .route("/torrent", get(routes::torrent::list))
+        .route("/torrents/{id}/download", get(routes::torrent::download))
         .route("/logs", get(routes::logs::index))
         // Register static assets routes
         .nest("/assets", static_router())

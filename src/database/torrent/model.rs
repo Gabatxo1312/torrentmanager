@@ -1,3 +1,4 @@
+use camino::Utf8PathBuf;
 use hightorrent_api::hightorrent::{MagnetLink, TorrentFile, TorrentID};
 
 use crate::database::content_folder::ContentFolder;
