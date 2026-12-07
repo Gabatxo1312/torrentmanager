@@ -57,6 +57,35 @@ impl TorrentOperator<'_> {
             .collect())
     }
 
+    /// Update torrent
+    ///
+    /// Should not fail, unless Turso was corrupted for some reason.
+    pub async fn update_status(
+        &self,
+        mut torrent: Torrent,
+        status: TorrentStatus,
+    ) -> Result<(), TorrentError> {
+        toasty::update!(torrent { status })
+            .exec(&mut self.db())
+            .await
+            .context(DBSnafu);
+
+        Ok(())
+    }
+
+    /// List torrents for a given status
+    ///
+    /// Should not fail, unless Turso was corrupted for some reason.
+    pub async fn filter_by_status(
+        &self,
+        status: TorrentStatus,
+    ) -> Result<Vec<Torrent>, TorrentError> {
+        Torrent::filter(Torrent::fields().status().eq(status))
+            .exec(&mut self.db())
+            .await
+            .context(DBSnafu)
+    }
+
     /// Count torrents
     ///
     /// Should not fail, unless Turso was corrupted for some reason.

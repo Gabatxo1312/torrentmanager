@@ -4,13 +4,15 @@ use axum::extract::{Form, Path};
 use axum::response::{IntoResponse, Response};
 use axum_extra::extract::CookieJar;
 use axum_typed_multipart::{TryFromMultipart, TypedMultipart};
+use hightorrent_api::hightorrent::TorrentFile;
 use serde::Deserialize;
 use snafu::prelude::*;
 
 use crate::database::content_folder::FolderView;
-use crate::database::torrent::Torrent;
+use crate::database::torrent::{Torrent, TorrentOperator};
+use crate::downloader::Downloader;
 use crate::routes::content_folder::ContentFolderShowTemplate;
-use crate::state::flash_message::{FallibleTemplate, OperationStatus, StatusCookie};
+use crate::state::flash_message::{FallibleTemplate, FlashRedirect, OperationStatus, StatusCookie};
 use crate::state::{AppStateContext, error::*};
 
 /// POST multipart form submitted to /folders/ID/upload_torrent.
@@ -107,4 +109,38 @@ pub async fn list(context: AppStateContext) -> Result<TorrentListTemplate, AppSt
         state: context,
         torrents,
     })
+}
+
+pub async fn download(
+    context: AppStateContext,
+    Path(id): Path<u64>,
+    jar: CookieJar,
+) -> Result<Result<FlashRedirect, Response>, AppStateError> {
+    let query = context.db.torrent().get(id).await.context(TorrentSnafu);
+
+    if let Ok(mut torrent) = query {
+        let _ = Downloader::new(context.state, &mut torrent, context.db)
+            .download()
+            .await
+            .context(APISnafu);
+
+        let status = StatusCookie::success(
+            jar,
+            format!(
+                "The torrent {} has begin to download (ID: {})",
+                torrent.name.clone(),
+                torrent.torrent_id.clone()
+            ),
+        );
+
+        let uri = format!("/folders/{}", torrent.content_folder_id);
+
+        Ok(Ok(status.redirect(&uri)))
+    } else {
+        let status = StatusCookie::error(jar, format!("The torrent has failed to download",));
+
+        let uri = format!("/folders");
+
+        Ok(Ok(status.redirect(&uri)))
+    }
 }

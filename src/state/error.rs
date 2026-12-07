@@ -37,6 +37,10 @@ pub enum AppStateError {
     IO { source: std::io::Error },
     #[snafu(display("{reason}"))]
     Static { reason: &'static str },
+    #[snafu(display("The torrent {name} is not resolved"))]
+    NotResolved { name: String },
+    #[snafu(display("Torrent client error"))]
+    Client { source: hightorrent_api::ApiError },
 }
 
 impl AppStateError {

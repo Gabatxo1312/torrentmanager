@@ -66,6 +66,9 @@ pub struct AppConfig {
 
     pub qbittorrent_config: QbittorrentConfig,
 
+    /// Main download directory (where the bulk of the data lives)
+    pub torrent_download_dir: Utf8PathBuf,
+
     /// Main directory where content files are stored
     pub media_dir: Utf8PathBuf,
 

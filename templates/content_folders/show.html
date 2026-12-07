@@ -78,7 +78,13 @@
                         </div>
                       </div>
                       <div class="col-3 text-end">
-                        <a class="btn btn-success text-white" href="?moving_id={{ torrent.id }}">
+                        <form method="GET" action="/torrents/{{ torrent.id }}/download" accept-charset="utf-8">
+                          <button type="submit" class="btn btn-success text-white" value="true">
+                            <i class="fa fa-download me-2"></i>
+                            Downloads
+                          </button>
+                        </form>
+                        <a class="btn btn-info text-white" href="?moving_id={{ torrent.id }}">
                           <i class="fa fa-arrows-alt me-2"></i>
                           Move around
                         </a>
