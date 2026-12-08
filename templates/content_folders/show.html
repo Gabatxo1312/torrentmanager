@@ -90,6 +90,21 @@
                         </a>
                       </div>
                     </div>                    
+                    <div class="row align-items-center">
+                      <div>
+                        <p>The following files will be added in the folder {{ folder.as_ref().unwrap().name }}:</p>
+                        <ul>
+                        {% match torrent_file.files() %}
+                        {% when Ok(files) %}
+                        {% for file in files %}
+                          <li>{{ file.path.display() }}</li>
+                        {% endfor %}
+                        {% when Err(e) %}
+                          <li>Failed to read files from the torrent: {{ e }}</li>
+                        {% endmatch %}
+                        </ul>
+                      </div>
+                    </div>
                   </li>
                 {% else %}
                   <li class="list-group-item list-group-item-light py-3">
