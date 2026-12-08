@@ -122,10 +122,10 @@ pub async fn download(
     let query = context.db.torrent().get(id).await.context(TorrentSnafu);
 
     if let Ok(mut torrent) = query {
-        let _ = Downloader::new(context.state, &mut torrent, context.db)
+        Downloader::new(context.state, &mut torrent, context.db)
             .download()
             .await
-            .context(APISnafu);
+            .context(TorrentDownloadSnafu)?;
 
         let status = StatusCookie::success(
             jar,
