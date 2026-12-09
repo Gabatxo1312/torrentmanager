@@ -46,12 +46,16 @@ impl Torrent {
 pub enum TorrentStatus {
     /// Magnet is resolving to a torrent
     Resolving,
+    /// Torrent is Pending validation
+    PendingValidation,
     /// Torrent is downloading data
     Downloading,
-    /// Torrent has finished downloading, awaiting validation to import files.
-    Downloaded,
-    /// Torrent import has been validated, symlinks are being created.
-    Validated,
     /// Torrent is finished and imported.
     Imported,
+}
+
+impl std::fmt::Display for TorrentStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:?}", self)
+    }
 }

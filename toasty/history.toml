@@ -1,6 +1,6 @@
 version = 1
 
 [[migrations]]
-id = 8532754163287930168
+id = 6679811817653496876
 name = "0000_migration.sql"
 snapshot_name = "0000_snapshot.toml"

@@ -13,7 +13,7 @@ CREATE TABLE "torrents" (
     "magnet_link" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "content_folder_id" INTEGER NOT NULL,
-    "status" TEXT NOT NULL CHECK ("status" IN ('resolving', 'downloading', 'downloaded', 'validated', 'imported'))
+    "status" TEXT NOT NULL CHECK ("status" IN ('resolving', 'pending_validation', 'downloading', 'imported'))
 );
 -- #[toasty::breakpoint]
 CREATE UNIQUE INDEX "index_torrents_by_torrent_file" ON "torrents" ("torrent_file");

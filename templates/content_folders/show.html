@@ -66,48 +66,58 @@
             </div>
           </div>
 
+          {% if !torrents.is_empty() %}
+            <div class="mb-4">
+              {% for torrent in torrents %}
+                {% if torrent.status == TorrentStatus::PendingValidation %}
+                  <div class="alert alert-warning mb-2">
+                    <div class="d-flex justify-content-between align-items-center">
+
+                      <p class="mb-0">
+                        <i class="me-2 fa fa-warning"></i>
+                        <strong>{{ torrent.name }}</strong> is waiting for download
+                      </p>
+              
+                      <div class="d-flex gap-2 align-items-center">
+                        <form method="GET" class="mb-0" action="/torrents/{{ torrent.id }}/download" accept-charset="utf-8">
+                          <button type="submit" class="btn btn-success text-white" value="true" data-bs-toggle="tooltip" data-bs-title="Download">
+                            <i class="fa fa-download"></i>
+                          </button>
+                        </form>
+
+                        <div>
+                          <a class="btn btn-light" href="?moving_id={{ torrent.id }}" data-bs-toggle="tooltip" data-bs-title="Move in another folder">
+                            <i class="fa fa-arrows-alt"></i>
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                {% endif %}
+              {% endfor %}
+            </div>
+          {% endif %}
+
           <ul class="list-group">
             {% block system_list %}
               {% for torrent in torrents %}
-                {% if let Some(torrent_file) = torrent.parsed_torrent_file() %}
-                  {% include "torrent/item.html" %}
+                {% if let Some(torrent_file) = torrent.parsed_torrent_file() %}                  
+                  {% match torrent_file.files() %}
+                  {% when Ok(files) %}
+                  {% for file in files %}
+                    {% include "torrent/item.html" %}
+                  {% endfor %}
+                  {% when Err(e) %}
+                    <li>Failed to read files from the torrent: {{ e }}</li>
+                  {% endmatch %}
                 {% else %}
-                  <li class="list-group-item list-group-item-light py-3">
-                    <div class="row align-items-center">
-                      <div class="col-9">
-                        <div class="d-flex align-items-center">
-                          <i class="fa fa-sync fa-spin text-info me-3"></i>
-                          <h5 class="mb-0">
-                            {{ torrent.name }}
-                          </h5>
-                        </div>
-                      </div>
-                      <div class="col-3 text-end">
-                        <span class="badge text-bg-warning">Waiting for file resolution</span>
-                      </div>
-                    </div>                    
-                  </li>
+                  {% let element = torrent %}
+                  {% include "content_folders/item.html" %}
                 {% endif %}
               {% endfor %}
             
-              {% for child in children %}
-              <li class="list-group-item py-3">
-                <a class="d-block text-decoration-none" href="/folders/{{ child.id }}{{ query_moving_torrent() }}">
-                  <div class="row">
-                    <div class="col-9">
-                      <div class="d-flex align-items-center">
-                        <i class="fa fa-folder text-info me-3"></i>
-                        <h5 class="mb-0">{{ child.name }}</h5>
-                      </div>
-                    </div>
-                    <div class="col-3">
-                      <p class="mb-0 fst-italic text-end">
-                        <i class="fa fa-chevron-right"></i>
-                      </p>
-                    </div>
-                  </div>
-                </a>
-              </li>
+              {% for element in children %}
+                {% include "content_folders/item.html" %}
               {% endfor %}
               
               {% if children.is_empty() && torrents.is_empty() %}

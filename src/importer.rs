@@ -49,11 +49,6 @@ impl Importer {
                 match qb_torrent {
                     Some(qb_torrent) => {
                         if qb_torrent.progress == 100 {
-                            self.operator
-                                .torrent()
-                                .update_status(torrent.clone(), TorrentStatus::Downloaded)
-                                .await?;
-
                             let mut src = Utf8PathBuf::from(&qb_torrent.path);
 
                             if let Ok(entries) = src.read_dir_utf8() {
@@ -74,11 +69,16 @@ impl Importer {
                             let dst = &self
                                 .operator
                                 .torrent()
-                                .extract_path(torrent)
+                                .extract_path(torrent.clone())
                                 .await
                                 .context(ExtractPathSnafu)?;
 
                             let _ = self.symlink_recursive(&src, dst);
+
+                            self.operator
+                                .torrent()
+                                .update_status(torrent, TorrentStatus::Imported)
+                                .await?;
                         }
                     }
                     None => log::error!("There are a difference between DB and Qbittorrent"),

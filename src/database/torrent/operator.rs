@@ -207,7 +207,7 @@ impl TorrentOperator<'_> {
             torrent_file: Some(torrent.to_vec()),
             magnet_link: torrent.magnet_link().unwrap().to_string(),
             name: torrent.name().to_string(),
-            status: TorrentStatus::Downloading,
+            status: TorrentStatus::PendingValidation,
             content_folder_id: folder.id,
         })
         .exec(&mut self.db())
