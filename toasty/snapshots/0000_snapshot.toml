@@ -88,7 +88,7 @@ storage_ty = { UnsignedInteger = 8 }
 id = { table = 1, index = 6 }
 name = "status"
 ty = "String"
-storage_ty = { Enum = { name = "torrent_status", variants = [{ name = "resolving" }, { name = "downloading" }, { name = "downloaded" }, { name = "validated" }, { name = "imported" }] } }
+storage_ty = { Enum = { name = "torrent_status", variants = [{ name = "resolving" }, { name = "pending_validation" }, { name = "downloading" }, { name = "imported" }] } }
 
 [[schema.tables.indices]]
 id = { table = 1, index = 0 }

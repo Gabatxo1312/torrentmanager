@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::database::operator::{DatabaseOperator, TableOperator};
-use crate::database::torrent::{Torrent, TorrentOperation};
+use crate::database::torrent::{Torrent, TorrentOperation, TorrentStatus};
 use crate::state::AppState;
 
 #[derive(Clone, Debug)]
@@ -191,7 +191,8 @@ impl Resolver {
                 }
 
                 toasty::update!(torrent {
-                    torrent_file: Some(torrent_file.to_vec())
+                    torrent_file: Some(torrent_file.to_vec()),
+                    status: TorrentStatus::PendingValidation
                 })
                 .exec(&mut self.operator.state.database.clone())
                 .await
