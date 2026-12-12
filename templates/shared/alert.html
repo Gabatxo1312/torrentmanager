@@ -1,0 +1,52 @@
+<div class="alert alert-{{ variant }} mb-2">
+  <div class="d-flex justify-content-between align-items-center">
+
+    <p class="mb-0">
+      {% if let Some(icon) = icon %}
+        <i class="me-2 fa {{ icon }}"></i>
+      {% endif %}
+
+      {% if let Some(element) = strong %}
+        <strong>{{ element }} </strong>
+      {% endif %}
+      {{ title }}
+    </p>
+
+    <div class="d-flex gap-2 align-items-center">
+      {% for action in actions %}
+        {% match action %}
+        {% when Actions::Button with (button) %}
+          {% if button.has_form %}
+            <form method="POST" id="{{ button.form_id.as_deref().unwrap_or("") }}" class="mb-0" action="{{ button.url }}" accept-charset="utf-8">
+            <button
+              type="submit"
+              class="btn btn-{{ button.color }}"
+              value="true"
+              {% if let Some(t) = button.tooltip %}
+              data-bs-toggle="tooltip"
+              data-bs-title="{{ t }}"
+              {% endif %}
+            >
+              <i class="fa {{ button.icon }}"></i>
+            </button>
+          </form>
+          {% else %}
+            <div>
+              <a
+                class="btn btn-{{ button.color }}"
+                href="{{ button.url }}"
+                {% if let Some(t) = button.tooltip %}
+                data-bs-toggle="tooltip"
+                data-bs-title="{{ t }}"
+                {% endif %}
+              >
+                <i class="fa {{ button.icon }}"></i>
+              </a>
+            </div>
+          {% endif %}
+        {% when Actions::None %}
+        {% endmatch %}
+      {% endfor%}
+    </div>
+  </div>
+</div>

@@ -3,13 +3,13 @@ use axum::routing::{get, post};
 use axum::serve::Listener;
 use static_serve::embed_assets;
 
+pub mod components;
 pub mod config;
 pub mod database;
 pub mod downloader;
 pub mod extractors;
 pub mod importer;
 pub mod middleware;
-pub mod presenters;
 pub mod progress_tracker;
 pub mod resolver;
 pub mod routes;
