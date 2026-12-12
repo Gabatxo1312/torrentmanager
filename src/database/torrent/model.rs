@@ -1,6 +1,12 @@
 use hightorrent_api::hightorrent::{MagnetLink, TorrentFile, TorrentID};
 
-use crate::database::content_folder::ContentFolder;
+use crate::database::torrent::{TorrentError, *};
+use snafu::prelude::*;
+
+use crate::{
+    database::content_folder::ContentFolder,
+    presenters::content_presenter::{ContentPresenter, ContentType},
+};
 
 /// A category to store associated files.
 ///
@@ -48,6 +54,32 @@ impl Torrent {
         >,
     > {
         self.parsed_torrent_file().map(|t| t.files())
+    }
+
+    pub fn torrent_contents(&self) -> Result<Vec<ContentPresenter>, TorrentError> {
+        let Some(files) = self.parsed_torrent_file_files() else {
+            return Ok(vec![]);
+        };
+
+        let files = files.context(TorrentFileSnafu)?;
+
+        let files = files
+            .into_iter()
+            .enumerate()
+            .map(|(index, torrent_content)| {
+                let content_type = ContentType::TorrentContent;
+
+                ContentPresenter {
+                    name: torrent_content.path.to_string_lossy().to_string(),
+                    id: index.try_into().unwrap(),
+                    icon: content_type.icon().to_string(),
+                    content_type,
+                    ..Default::default()
+                }
+            })
+            .collect();
+
+        Ok(files)
     }
 }
 
