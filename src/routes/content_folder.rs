@@ -1,5 +1,5 @@
-use crate::database::torrent::TorrentStatus;
-use crate::presenters::content_presenter::ContentPresenter;
+use crate::components::alert::Alert;
+use crate::routes::entry::Entry;
 use askama::Template;
 use askama_web::WebTemplate;
 use axum::extract::Form;
@@ -10,8 +10,6 @@ use axum_extra::extract::CookieJar;
 use serde::{Deserialize, Serialize};
 use serde_with::serde_as;
 use snafu::prelude::*;
-
-use std::collections::HashMap;
 
 use crate::database::content_folder;
 use crate::database::content_folder::ContentFolder;
@@ -49,39 +47,39 @@ pub struct ContentFolderShowTemplate {
     pub folder: Option<ContentFolder>,
     /// Torrents associated with the content folder (empty on index page)
     pub torrents: Vec<Torrent>,
-    /// Files/folders in the torrents in this content folder (also subfiles/subfolders in the torrent)
-    pub torrent_content: HashMap<u64, Vec<ContentPresenter>>,
-    /// Folders with parent_id set to current folder
-    // TODO: order by alphanumeric
-    pub children: Vec<ContentPresenter>,
     /// Ancestors leading to this page (breadcrumb)
     pub ancestors: Vec<ContentFolder>,
     /// Operation status for UI confirmation (Cookie)
     pub flash: Option<OperationStatus>,
     /// Torrent being moved (if any)
     pub moving_torrent: Option<Torrent>,
+    /// All alert used by torrents
+    pub alerts: Vec<Alert>,
+    // Entries inside the folder (children `ContentFolder` and `TorrentContentFile`), or which
+    // could be imported inside the folder (`TorrentContent` pending validation).
+    pub entries: Vec<Entry>,
 }
 
 impl ContentFolderShowTemplate {
     pub fn new(context: AppStateContext, folder: content_folder::FolderView) -> Self {
         let content_folder::FolderView {
             ancestors,
-            children,
             folder,
-            torrents,
-            torrent_content,
             moving_torrent,
+            torrents,
+            alerts,
+            entries,
         } = folder;
 
         Self {
-            children,
             flash: None,
             folder,
-            torrents,
-            torrent_content,
             ancestors,
             state: context,
+            torrents,
             moving_torrent,
+            alerts,
+            entries,
         }
     }
 }

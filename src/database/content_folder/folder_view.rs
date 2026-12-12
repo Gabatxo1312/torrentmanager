@@ -2,9 +2,12 @@ use snafu::prelude::*;
 
 use std::collections::HashMap;
 
+use crate::components::alert::{Actions, Alert, AlertButton};
+use crate::components::theme::BootstrapVariant;
 use crate::database::content_folder::ContentFolderError;
-use crate::database::torrent::{Torrent, TorrentError};
-use crate::presenters::content_presenter::ContentPresenter;
+use crate::database::torrent::{Torrent, TorrentError, TorrentStatus};
+use crate::database::torrent_content_file::{TorrentContentFile, TorrentContentFileError};
+use crate::routes::entry::Entry;
 
 use super::*;
 
@@ -16,6 +19,10 @@ pub enum FolderViewError {
     FolderNotFound { id: u64 },
     #[snafu(display("Failed to load the Content Folder lis "))]
     ContentFolderList { source: ContentFolderError },
+    #[snafu(display("Failed to list torrents for folder"))]
+    TorrentList { source: TorrentError },
+    #[snafu(display("Failed to list torrent content files"))]
+    TorrentContentList { source: TorrentContentFileError },
 }
 
 /// A loaded folder, with all surrounding entities loaded as well:
@@ -27,34 +34,78 @@ pub enum FolderViewError {
 #[derive(Clone, Debug)]
 pub struct FolderView {
     pub ancestors: Vec<ContentFolder>,
-    pub children: Vec<ContentPresenter>,
     pub folder: Option<ContentFolder>,
     pub torrents: Vec<Torrent>,
-    pub torrent_content: HashMap<u64, Vec<ContentPresenter>>,
     pub moving_torrent: Option<Torrent>,
+    // Alert components placed between the folder name, and the entries it contains.
+    pub alerts: Vec<Alert>,
+    // Entries inside the folder (children `ContentFolder` and `TorrentContentFile`), or which
+    // could be imported inside the folder (`TorrentContent` pending validation).
+    pub entries: Vec<Entry>,
 }
 
 impl FolderView {
     /// Loads the top-most folder view, which is not a folder and may not have parents.
     pub async fn index(operator: &ContentFolderOperator<'_>) -> Result<Self, ContentFolderError> {
-        let children = operator
+        let entries = operator
             .list()
             .await?
             .into_iter()
             .filter_map(|x| match x.parent_id {
                 Some(_) => None,
-                None => Some(x.into()),
+                None => Some(x),
             })
+            .map(|child| Entry::folder(child, ""))
             .collect();
 
         Ok(Self {
             ancestors: vec![],
-            folder: None,
-            children,
             torrents: vec![],
-            torrent_content: HashMap::new(),
+            alerts: vec![],
+            folder: None,
             moving_torrent: None,
+            entries,
         })
+    }
+
+    /// Compute all Alerts for torrents PedingValidation and Resoving
+    fn torrent_alerts(torrents: &[Torrent]) -> Vec<Alert> {
+        torrents
+            .iter()
+            .filter_map(|torrent| match torrent.status {
+                TorrentStatus::PendingValidation => Some(Alert {
+                    title: "waiting for download".to_string(),
+                    strong: Some(torrent.name.clone()),
+                    variant: BootstrapVariant::Warning,
+                    icon: Some("fa-warning".to_string()),
+                    actions: vec![
+                        Actions::Button(AlertButton {
+                            url: format!("/torrents/{}/download", torrent.id),
+                            icon: "fa-download".to_string(),
+                            color: BootstrapVariant::Success,
+                            has_form: true,
+                            form_id: Some(format!("torrent-{}", torrent.id)),
+                            tooltip: Some("Download".to_string()),
+                        }),
+                        Actions::Button(AlertButton {
+                            url: format!("?moving_id={}", torrent.id),
+                            icon: "fa-arrows-alt".to_string(),
+                            color: BootstrapVariant::Light,
+                            tooltip: Some("Move in another folder".to_string()),
+                            ..Default::default()
+                        }),
+                    ],
+                }),
+                TorrentStatus::Resolving => Some(Alert {
+                    title: "is resolving. It may take few minutes.".to_string(),
+                    variant: BootstrapVariant::Info,
+                    icon: Some("fa-spinner fa-pulse".to_string()),
+                    strong: Some(torrent.name.clone()),
+                    ..Default::default()
+                }),
+                _ => None,
+            })
+            .collect()
     }
 
     /// Loads a folder view for a requested folder, if it exists.
@@ -79,46 +130,72 @@ impl FolderView {
             .torrent()
             .list_for_folder(folder.to_owned())
             .await
-            .unwrap();
+            .context(TorrentListSnafu)?;
 
         let torrent_ids: Vec<u64> = torrents.iter().map(|t| t.id).collect();
-        let torrent_content = operator
+        let torrent_content_files: HashMap<u64, Vec<TorrentContentFile>> = operator
             .torrent_content_file()
             .list_many(&torrent_ids)
             .await
-            .unwrap();
+            .context(TorrentContentListSnafu)?;
 
-        let moving_torrent = if let Some(moving_id) = moving_id {
-            Some(
+        let moving_torrent = match moving_id {
+            Some(id) => Some(
                 operator
                     .torrent()
-                    .get(moving_id)
+                    .get(id)
                     .await
-                    .context(MovingTorrentSnafu { id: moving_id })?,
-            )
-        } else {
-            None
+                    .context(MovingTorrentSnafu { id })?,
+            ),
+            None => None,
         };
 
+        let query = moving_torrent
+            .as_ref()
+            .map(|t| format!("?moving_id={}", t.id))
+            .unwrap_or_default();
+
+        // Computes rows with all ContentFolder of current Folder
+        let mut entries: Vec<Entry> = folder
+            .children_from_list(&list)
+            .into_iter()
+            .cloned()
+            .map(|child| Entry::folder(child, &query))
+            .collect();
+
+        for torrent in &torrents {
+            // Add TorrentContentFile (From DB) to Row as TorrentFile
+            if let Some(files) = torrent_content_files.get(&torrent.id) {
+                entries.extend(
+                    files
+                        .iter()
+                        .map(|file| Entry::torrent_content_file(file.clone(), torrent)),
+                );
+            }
+
+            // Loop on all TorrentContent (from hightorrent) when torrent is PendingValidation
+            if torrent.status == TorrentStatus::PendingValidation
+                && let Some(Ok(files)) = torrent.parsed_torrent_file_files()
+            {
+                entries.extend(
+                    files
+                        .into_iter()
+                        .enumerate()
+                        .map(|(index, file)| Entry::torrent_content(index, file, torrent)),
+                )
+            }
+        }
+
         Ok(Self {
+            alerts: Self::torrent_alerts(&torrents),
+            torrents,
             ancestors: folder
                 .ancestors_from_list(&list)
                 .into_iter()
                 .cloned()
                 .collect(),
-            children: folder
-                .children_from_list(&list)
-                .into_iter()
-                .cloned()
-                .map(|item| item.into())
-                .collect(),
             folder: Some(folder.clone()),
-            torrents: torrents.into_iter().collect(),
-            torrent_content: torrent_content
-                .into_iter()
-                // Each value is a list of files, which is each turned into ContentPresenter
-                .map(|(k, files)| (k, files.into_iter().map(Into::into).collect()))
-                .collect(),
+            entries,
             moving_torrent,
         })
     }
