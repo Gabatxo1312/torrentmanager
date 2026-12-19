@@ -22,6 +22,8 @@ pub enum Entry {
         form_id: String,
         /// sse name for download progress
         sse_key: String,
+        /// When torrent missing in database (qbitorrent, etc)
+        missing_in_backend: bool,
     },
     /// A file from torrent (hightorrent_api), not yet saved in the database
     TorrentContent {
@@ -64,6 +66,7 @@ impl Entry {
             selected: file.selected,
             form_id: format!("torrent-{}", torrent.id),
             sse_key: torrent.torrent_id.to_string(),
+            missing_in_backend: torrent.missing_in_backend,
         }
     }
 
@@ -158,6 +161,7 @@ mod tests {
             selected,
             form_id: "torrent-1".into(),
             sse_key: "abc".into(),
+            missing_in_backend: false,
         }
     }
 
