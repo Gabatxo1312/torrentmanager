@@ -37,6 +37,10 @@ pub fn router(state: state::AppState) -> Router {
             post(routes::content_folder::create_subfolder),
         )
         .route(
+            "/folders/{id}/import-file",
+            post(routes::content_file::upload_file),
+        )
+        .route(
             "/folders/{id}/upload_torrent",
             post(routes::torrent::upload_torrent),
         )

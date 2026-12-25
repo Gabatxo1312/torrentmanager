@@ -5,6 +5,7 @@ use axum::response::{IntoResponse, Response};
 use snafu::ErrorCompat;
 use snafu::prelude::*;
 
+use crate::database::content_file::ContentFileError;
 use crate::database::content_folder::ContentFolderError;
 use crate::database::torrent::TorrentError;
 use crate::state::free_space::FreeSpaceError;
@@ -64,6 +65,10 @@ pub enum AppStateError {
     #[snafu(display("Content folde view error"))]
     ContentFolderView {
         source: crate::database::content_folder::folder_view::FolderViewError,
+    },
+    #[snafu(display("Content file error"))]
+    ContentFile {
+        source: ContentFileError,
     },
     #[snafu(display("Downloading the torrent failed"))]
     TorrentDownload {
